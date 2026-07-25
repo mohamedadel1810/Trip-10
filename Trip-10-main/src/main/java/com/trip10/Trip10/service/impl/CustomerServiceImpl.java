@@ -1,10 +1,14 @@
 package com.trip10.Trip10.service.impl;
 
+import com.trip10.Trip10.service.AuditService;
 import com.trip10.Trip10.service.CustomerService;
 import com.trip10.Trip10.service.JwtService;
 import com.trip10.Trip10.dto.*;
+import com.trip10.Trip10.entity.AuditAction;
+import com.trip10.Trip10.entity.AuditEntityType;
 import com.trip10.Trip10.entity.Customer;
 import com.trip10.Trip10.repos.CustomerRepo;
+import com.trip10.Trip10.util.AuditChanges;
 import com.trip10.Trip10.util.OtpUtil;
 import com.trip10.Trip10.util.PhoneUtil;
 import jakarta.transaction.Transactional;
@@ -24,11 +28,14 @@ public class CustomerServiceImpl implements CustomerService {
 
     private final JwtService jwtService;
 
+    private final AuditService auditService;
+
     @Autowired
-    public CustomerServiceImpl(CustomerRepo customerRepo, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public CustomerServiceImpl(CustomerRepo customerRepo, PasswordEncoder passwordEncoder, JwtService jwtService, AuditService auditService) {
         this.customerRepo = customerRepo;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.auditService = auditService;
     }
 
     private CustomerResponse toCustomerResponse(Customer customer) {
@@ -63,6 +70,14 @@ public class CustomerServiceImpl implements CustomerService {
         customer.setPhoneNumber(PhoneUtil.normalize(request.getPhoneNumber()));
 
         Customer savedCustomer = customerRepo.save(customer);
+
+        auditService.record(AuditEntityType.CUSTOMER, savedCustomer.getId(), AuditAction.CREATE,
+                savedCustomer.getId(),
+                AuditChanges.create()
+                        .putInitial("userName", savedCustomer.getUserName())
+                        .putInitial("email", savedCustomer.getEmail())
+                        .putInitial("phoneNumber", savedCustomer.getPhoneNumber()));
+
         return ApiResponse.success("Customer created successfully", toCustomerResponse(savedCustomer));
     }
 
@@ -74,10 +89,16 @@ public class CustomerServiceImpl implements CustomerService {
         if (customer == null)
             return ApiResponse.notFound("Customer not found" + id);
 
-        ApiResponse<CustomerResponse> conflict = applyUpdate(customer, request);
+        AuditChanges changes = AuditChanges.create();
+        ApiResponse<CustomerResponse> conflict = applyUpdate(customer, request, changes);
         if (conflict != null) return conflict;
 
         customerRepo.save(customer);
+
+        if (!changes.isEmpty()) {
+            auditService.record(AuditEntityType.CUSTOMER, customer.getId(), AuditAction.UPDATE, customer.getId(), changes);
+        }
+
         return ApiResponse.success("Customer updated successfully", toCustomerResponse(customer));
     }
 
@@ -91,10 +112,16 @@ public class CustomerServiceImpl implements CustomerService {
         if (!customer.isOtpVerified())
             return ApiResponse.forbidden("Verify your phone number via OTP before making changes to your account");
 
-        ApiResponse<CustomerResponse> conflict = applyUpdate(customer, request);
+        AuditChanges changes = AuditChanges.create();
+        ApiResponse<CustomerResponse> conflict = applyUpdate(customer, request, changes);
         if (conflict != null) return conflict;
 
         customerRepo.save(customer);
+
+        if (!changes.isEmpty()) {
+            auditService.record(AuditEntityType.CUSTOMER, customer.getId(), AuditAction.UPDATE, customer.getId(), changes);
+        }
+
         return ApiResponse.success("Customer updated successfully", toCustomerResponse(customer));
     }
 
@@ -103,8 +130,9 @@ public class CustomerServiceImpl implements CustomerService {
      * conflict response if the new email is already taken, or null if the
      * update was applied cleanly (caller is responsible for saving).
      */
-    private ApiResponse<CustomerResponse> applyUpdate(Customer customer, UpdateUserRequest request) {
+    private ApiResponse<CustomerResponse> applyUpdate(Customer customer, UpdateUserRequest request, AuditChanges changes) {
         if (request.getUsername() != null && !request.getUsername().isBlank()) {
+            changes.put("userName", customer.getUserName(), request.getUsername());
             customer.setUserName(request.getUsername());
         }
         if (request.getEmail() != null && !request.getEmail().isBlank()) {
@@ -113,12 +141,17 @@ public class CustomerServiceImpl implements CustomerService {
                     .isPresent();
             if (isEmailTaken)
                 return ApiResponse.conflict("Customer already exists with this email" + request.getEmail());
+            changes.put("email", customer.getEmail(), request.getEmail());
             customer.setEmail(request.getEmail());
         }
         if (request.getPhoneNumber() != null && !request.getPhoneNumber().isBlank()) {
-            customer.setPhoneNumber(PhoneUtil.normalize(request.getPhoneNumber()));
+            String normalized = PhoneUtil.normalize(request.getPhoneNumber());
+            changes.put("phoneNumber", customer.getPhoneNumber(), normalized);
+            customer.setPhoneNumber(normalized);
         }
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            // Never store password values in the audit trail — only the fact of a change.
+            changes.putRedacted("password");
             customer.setPassword(passwordEncoder.encode(request.getPassword()));
         }
         return null;
@@ -151,6 +184,10 @@ public class CustomerServiceImpl implements CustomerService {
                 .map(user -> {
                     user.setDeletedAt(java.time.LocalDateTime.now());
                     customerRepo.save(user);
+
+                    auditService.record(AuditEntityType.CUSTOMER, user.getId(), AuditAction.DELETE, user.getId(),
+                            AuditChanges.create().putInitial("deletedAt", user.getDeletedAt()));
+
                     return ApiResponse.<Void>success("User deleted successfully", null);
                 })
                 .orElse(ApiResponse.notFound("User not found: " + id));
@@ -166,6 +203,10 @@ public class CustomerServiceImpl implements CustomerService {
 
                     user.setDeletedAt(java.time.LocalDateTime.now());
                     customerRepo.save(user);
+
+                    auditService.record(AuditEntityType.CUSTOMER, user.getId(), AuditAction.DELETE, user.getId(),
+                            AuditChanges.create().putInitial("deletedAt", user.getDeletedAt()));
+
                     return ApiResponse.<Void>success("User deleted successfully", null);
                 })
                 .orElse(ApiResponse.notFound("Customer not found"));

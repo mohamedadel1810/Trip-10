@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS admin_permission (
     can_reject_documents BOOLEAN,
     can_approve_drivers BOOLEAN,
     can_manage_admins BOOLEAN,
+    can_manage_customers BOOLEAN,
     PRIMARY KEY (id)
 );
 
@@ -49,6 +50,18 @@ CREATE TABLE IF NOT EXISTS customer (
     PRIMARY KEY (id),
     UNIQUE (email),
     UNIQUE (phone_number)
+);
+
+CREATE TABLE IF NOT EXISTS child (
+    id INT NOT NULL AUTO_INCREMENT,
+    customer_id INT NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    date_of_birth DATE NOT NULL,
+    phone_number VARCHAR(255),
+    created_at DATETIME,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_child_customer_id
+        FOREIGN KEY (customer_id) REFERENCES customer (id)
 );
 
 CREATE TABLE IF NOT EXISTS document (
@@ -133,6 +146,23 @@ CREATE TABLE IF NOT EXISTS trip (
     trip_status VARCHAR(30),
     trip_type VARCHAR(30),
     PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INT NOT NULL AUTO_INCREMENT,
+    entity_type VARCHAR(30) NOT NULL,
+    entity_id INT NOT NULL,
+    action VARCHAR(20) NOT NULL,
+    actor_type VARCHAR(20) NOT NULL,
+    actor_id INT,
+    actor_label VARCHAR(255),
+    customer_id INT,
+    changes TEXT,
+    created_at DATETIME NOT NULL,
+    PRIMARY KEY (id),
+    INDEX idx_audit_customer (customer_id),
+    INDEX idx_audit_entity (entity_type, entity_id),
+    INDEX idx_audit_created_at (created_at)
 );
 
 CREATE TABLE IF NOT EXISTS api_log (

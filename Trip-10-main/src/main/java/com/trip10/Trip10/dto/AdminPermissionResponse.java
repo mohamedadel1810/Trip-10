@@ -21,4 +21,6 @@ public class AdminPermissionResponse {
 
     private boolean canManageAdmins;
 
+    private boolean canManageCustomers;
+
 }

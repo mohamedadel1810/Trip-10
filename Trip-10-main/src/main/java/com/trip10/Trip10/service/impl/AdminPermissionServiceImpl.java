@@ -27,6 +27,7 @@ public class AdminPermissionServiceImpl implements AdminPermissionService {
         r.setCanRejectDocuments(permission.isCanRejectDocuments());
         r.setCanApproveDrivers(permission.isCanApproveDrivers());
         r.setCanManageAdmins(permission.isCanManageAdmins());
+        r.setCanManageCustomers(permission.isCanManageCustomers());
         return r;
     }
 

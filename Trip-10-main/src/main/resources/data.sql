@@ -1,7 +1,7 @@
-INSERT IGNORE INTO admin_permission (id, can_verify_documents, can_reject_documents, can_approve_drivers, can_manage_admins)
+INSERT IGNORE INTO admin_permission (id, can_verify_documents, can_reject_documents, can_approve_drivers, can_manage_admins, can_manage_customers)
 VALUES
-    (1, TRUE, TRUE, TRUE, TRUE),
-    (2, FALSE, FALSE, FALSE, FALSE);
+    (1, TRUE, TRUE, TRUE, TRUE, TRUE),
+    (2, FALSE, FALSE, FALSE, FALSE, FALSE);
 
 INSERT IGNORE INTO permission (id, name)
 VALUES

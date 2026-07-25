@@ -27,4 +27,6 @@ public class AdminPermission {
     private boolean canApproveDrivers;
 
     private boolean canManageAdmins;
+
+    private boolean canManageCustomers;
 }

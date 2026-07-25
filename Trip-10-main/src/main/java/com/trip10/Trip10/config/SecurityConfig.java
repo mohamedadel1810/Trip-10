@@ -88,6 +88,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/customer/login", "/api/customer/otp/send", "/api/customer/phone/verify").permitAll()
                         .requestMatchers("/api/admin/driver/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers("/api/admin/customer/**").hasAuthority("ROLE_ADMIN")
+                        .requestMatchers("/api/customer/child/**").hasAuthority("ROLE_CUSTOMER")
+                        // Raw request/response logs contain other users' PII and
+                        // tokens — must never be readable by drivers/customers.
+                        .requestMatchers("/api/logs/**").hasAuthority("ROLE_ADMIN")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter,

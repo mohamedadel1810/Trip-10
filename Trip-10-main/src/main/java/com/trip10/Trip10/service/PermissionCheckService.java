@@ -48,6 +48,15 @@ public class PermissionCheckService {
         AdminPermission permission = admin != null ? getPermission(admin) : null;
         return permission != null && permission.isCanApproveDrivers();
     }
+    public boolean canManageCustomers(Admin admin) {
+        if (admin != null && admin.isSuperAdmin()) {
+            return true;
+        }
+
+        AdminPermission permission = admin != null ? getPermission(admin) : null;
+        return permission != null && permission.isCanManageCustomers();
+    }
+
     private boolean isSuperAdmin(Admin admin) {
         return admin != null && admin.isSuperAdmin();
     }
