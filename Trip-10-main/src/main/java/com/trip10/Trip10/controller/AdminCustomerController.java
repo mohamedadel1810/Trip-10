@@ -40,4 +40,18 @@ public class AdminCustomerController {
     public ResponseEntity<ApiResponse<Void>> deleteCustomer(@PathVariable int id) {
         return customerService.deleteById(id).toResponseEntity();
     }
+
+    /**
+     * Triggers an OTP send to the customer's own phone. The admin cannot verify
+     * on their behalf — the customer still has to enter the code themselves.
+     */
+    @PostMapping("/{id}/otp/send")
+    public ResponseEntity<ApiResponse<String>> sendOtp(@PathVariable int id) {
+        ApiResponse<CustomerResponse> customer = customerService.findById(id);
+        if (!customer.isStatus() || customer.getData() == null) {
+            return ApiResponse.<String>notFound("Customer not found: " + id).toResponseEntity();
+        }
+
+        return customerService.sendOtp(customer.getData().getPhoneNumber()).toResponseEntity();
+    }
 }

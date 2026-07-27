@@ -7,8 +7,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Entity
 @Table(name = "car")
@@ -23,15 +21,25 @@ public class Car {
     @Column(name = "id")
     private int carId;
 
+    /** The driver who owns this car. */
+    @Column(name = "driver_id", nullable = false)
+    private int driverId;
 
     @Column(name = "doc_id")
     private int docId;
 
-    @Column(name = "brand",nullable = false)
-    private String brand;
+    /** FK to car_brand — admin-managed lookup, selected by the driver. */
+    @Column(name = "car_brand_id", nullable = false)
+    private int carBrandId;
 
-    @Column(name = "model",nullable = false)
-    private String model;
+    /** FK to car_model — must belong to carBrandId. */
+    @Column(name = "car_model_id", nullable = false)
+    private int carModelId;
+
+    /** FK to vehicle_type — admin-managed lookup, selected by the driver. */
+    @Column(name = "vehicle_type_id", nullable = false)
+    private int vehicleTypeId;
+
     @Column(name = "color",nullable = false)
     private String color;
     @Column(name = "plate_number",nullable = false,unique = true)
@@ -44,16 +52,5 @@ public class Car {
     @Enumerated(EnumType.STRING)
     @Column(name = "verification_status")
     private VerificationStatus verificationStatus;
-//
-//
-//    @ManyToOne
-//    @JoinColumn(name = "driver_id")
-//    private Driver driver;
-//
-//
-//    @OneToMany(mappedBy = "car")
-//    private List<CarDoc> docList=new ArrayList<>();
-
-
 
 }

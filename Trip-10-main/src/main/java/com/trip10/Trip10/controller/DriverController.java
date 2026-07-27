@@ -2,13 +2,17 @@ package com.trip10.Trip10.controller;
 
 import com.trip10.Trip10.service.DriverService;
 import com.trip10.Trip10.dto.ApiResponse;
+import com.trip10.Trip10.dto.CreateSubDriverRequest;
 import com.trip10.Trip10.dto.DriverRequest;
 import com.trip10.Trip10.dto.DriverResponse;
 import com.trip10.Trip10.dto.UpdateUserRequest;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("api/driver")
@@ -56,6 +60,22 @@ public ResponseEntity<ApiResponse<DriverResponse>> verifyDriver(@PathVariable in
 public ResponseEntity<ApiResponse<DriverResponse>>verifyNumber(@RequestParam String phoneNumber,@RequestParam String otpCode){
         return driverService.verifyOtp(phoneNumber,otpCode).toResponseEntity();
 }
+
+    /** Company drivers manage their own sub-drivers — createSubDriver rejects the call if this account isn't actually a COMPANY_DRIVER. */
+    @PostMapping("/subDriver")
+    public ResponseEntity<ApiResponse<DriverResponse>> createSubDriver(Authentication authentication, @Valid @RequestBody CreateSubDriverRequest request) {
+        return driverService.createSubDriver(Integer.parseInt(authentication.getName()), request).toResponseEntity();
+    }
+
+    @GetMapping("/subDriver")
+    public ResponseEntity<ApiResponse<List<DriverResponse>>> getSubDrivers(Authentication authentication) {
+        return driverService.findSubDrivers(Integer.parseInt(authentication.getName())).toResponseEntity();
+    }
+
+    @DeleteMapping("/subDriver/{subDriverId}")
+    public ResponseEntity<ApiResponse<Void>> removeSubDriver(Authentication authentication, @PathVariable int subDriverId) {
+        return driverService.removeSubDriver(Integer.parseInt(authentication.getName()), subDriverId).toResponseEntity();
+    }
 
 
 

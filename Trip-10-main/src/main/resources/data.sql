@@ -1,7 +1,7 @@
-INSERT IGNORE INTO admin_permission (id, can_verify_documents, can_reject_documents, can_approve_drivers, can_manage_admins, can_manage_customers)
+INSERT IGNORE INTO admin_permission (id, can_verify_documents, can_reject_documents, can_approve_drivers, can_manage_admins, can_manage_customers, can_manage_master_data, can_manage_drivers)
 VALUES
-    (1, TRUE, TRUE, TRUE, TRUE, TRUE),
-    (2, FALSE, FALSE, FALSE, FALSE, FALSE);
+    (1, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE, TRUE),
+    (2, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
 
 INSERT IGNORE INTO permission (id, name)
 VALUES
@@ -23,6 +23,14 @@ INSERT IGNORE INTO customer (id, user_name, email, password, phone_number, otp_v
 VALUES
     (1, 'Sara Ali', 'sara.ali@example.com', '$2b$10$qu6lK5l3ALED9vUOqHW0UubEWUUT9uVlz.RfDEiHhG7OPALxxaZIm', '+201011111111', FALSE, NOW()),
     (2, 'Mona Youssef', 'mona.youssef@example.com', '$2b$10$qu6lK5l3ALED9vUOqHW0UubEWUUT9uVlz.RfDEiHhG7OPALxxaZIm', '+201022222222', TRUE, NOW());
+
+INSERT IGNORE INTO location_category (id, name, search_term, place_type, created_at)
+VALUES
+    (1, 'Schools', 'schools', 'school', NOW()),
+    (2, 'Clubs', 'clubs', NULL, NOW()),
+    (3, 'Nurseries', 'nurseries', 'preschool', NOW()),
+    (4, 'Hospitals', 'hospitals', 'hospital', NOW()),
+    (5, 'Malls', 'malls', 'shopping_mall', NOW());
 
 INSERT IGNORE INTO document (id, file_name, path, uploaded_at, auth_status, document_type, owner_type)
 VALUES

@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS admin_permission (
     can_approve_drivers BOOLEAN,
     can_manage_admins BOOLEAN,
     can_manage_customers BOOLEAN,
+    can_manage_master_data BOOLEAN,
+    can_manage_drivers BOOLEAN,
     PRIMARY KEY (id)
 );
 
@@ -64,6 +66,79 @@ CREATE TABLE IF NOT EXISTS child (
         FOREIGN KEY (customer_id) REFERENCES customer (id)
 );
 
+CREATE TABLE IF NOT EXISTS location_category (
+    id INT NOT NULL AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    search_term VARCHAR(255) NOT NULL,
+    place_type VARCHAR(100),
+    created_at DATETIME NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_location_category_name (name)
+);
+
+CREATE TABLE IF NOT EXISTS managed_location (
+    id INT NOT NULL AUTO_INCREMENT,
+    created_by_admin_id INT,
+    created_by_customer_id INT,
+    customer_id INT,
+    category_id INT,
+    name VARCHAR(255) NOT NULL,
+    lat DOUBLE NOT NULL,
+    lng DOUBLE NOT NULL,
+    area VARCHAR(255),
+    google_place_id VARCHAR(255),
+    created_at DATETIME NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_managed_location_google_place_id (google_place_id),
+    FOREIGN KEY (created_by_admin_id) REFERENCES admin (id),
+    FOREIGN KEY (created_by_customer_id) REFERENCES customer (id),
+    FOREIGN KEY (customer_id) REFERENCES customer (id),
+    FOREIGN KEY (category_id) REFERENCES location_category (id)
+);
+
+CREATE TABLE IF NOT EXISTS scheduled_child_trip (
+    id INT NOT NULL AUTO_INCREMENT,
+    customer_id INT NOT NULL,
+    created_by_admin_id INT,
+    pickup_location_id INT,
+    pickup_lat DOUBLE NOT NULL,
+    pickup_lng DOUBLE NOT NULL,
+    pickup_label VARCHAR(255),
+    destination_location_id INT,
+    destination_lat DOUBLE NOT NULL,
+    destination_lng DOUBLE NOT NULL,
+    destination_label VARCHAR(255),
+    trip_direction VARCHAR(20) NOT NULL,
+    outbound_time TIME NOT NULL,
+    return_time TIME,
+    recurrence_type VARCHAR(20) NOT NULL,
+    start_date DATE NOT NULL,
+    days_of_week VARCHAR(80),
+    status VARCHAR(20) NOT NULL,
+    created_at DATETIME NOT NULL,
+    canceled_at DATETIME,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_scheduled_child_trip_customer_id
+        FOREIGN KEY (customer_id) REFERENCES customer (id),
+    CONSTRAINT fk_scheduled_child_trip_admin_id
+        FOREIGN KEY (created_by_admin_id) REFERENCES admin (id),
+    CONSTRAINT fk_scheduled_child_trip_pickup_location
+        FOREIGN KEY (pickup_location_id) REFERENCES managed_location (id),
+    CONSTRAINT fk_scheduled_child_trip_destination_location
+        FOREIGN KEY (destination_location_id) REFERENCES managed_location (id)
+);
+
+CREATE TABLE IF NOT EXISTS scheduled_child_trip_child (
+    id INT NOT NULL AUTO_INCREMENT,
+    scheduled_trip_id INT NOT NULL,
+    child_id INT NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_sctc_scheduled_trip_id
+        FOREIGN KEY (scheduled_trip_id) REFERENCES scheduled_child_trip (id),
+    CONSTRAINT fk_sctc_child_id
+        FOREIGN KEY (child_id) REFERENCES child (id)
+);
+
 CREATE TABLE IF NOT EXISTS document (
     id INT NOT NULL AUTO_INCREMENT,
     file_name VARCHAR(255) NOT NULL,
@@ -89,9 +164,12 @@ CREATE TABLE IF NOT EXISTS driver (
     created_at DATETIME,
     deleted_at DATETIME,
     driver_type VARCHAR(30),
+    parent_driver_id INT,
+    must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     UNIQUE (email),
-    UNIQUE (phone_number)
+    UNIQUE (phone_number),
+    FOREIGN KEY (parent_driver_id) REFERENCES driver (id)
 );
 
 CREATE TABLE IF NOT EXISTS car (

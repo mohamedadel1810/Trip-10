@@ -29,4 +29,10 @@ public class AdminPermission {
     private boolean canManageAdmins;
 
     private boolean canManageCustomers;
+
+    /** Master data management — currently gates ManagedLocation + LocationCategory; may cover other reference data later. */
+    private boolean canManageMasterData;
+
+    /** Gates driver account management — update/delete a driver's own data, plus creating/managing sub-drivers on a company driver's behalf. */
+    private boolean canManageDrivers;
 }

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/admin_permission")
+@RequestMapping("/api/adminPermission")
 public class AdminPermissionController {
 
     private final AdminPermissionService adminPermissionService;

@@ -22,17 +22,21 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 # API Endpoint Naming Conventions (Strict)
 
-- **Multi-word path segments:** Always use `snake_case` (underscore) for any endpoint path segment that consists of two or more words.
-- **Never use kebab-case (`-`)** in endpoint paths.
+- **Multi-word path segments:** Always use `camelCase` for any endpoint path segment that consists of two or more words.
+- **Never use snake_case (`_`) or kebab-case (`-`)** in endpoint paths.
 - **Examples:**
-  - ✅ `/api/content_management`
+  - ✅ `/api/contentManagement`
+  - ❌ `/api/content_management`
   - ❌ `/api/content-management`
-  - ✅ `/api/user_profile`
+  - ✅ `/api/userProfile`
+  - ❌ `/api/user_profile`
   - ❌ `/api/user-profile`
-  - ✅ `/api/payment_request`
+  - ✅ `/api/paymentRequest`
+  - ❌ `/api/payment_request`
   - ❌ `/api/payment-request`
 - **Applies to:** Spring Boot `@RequestMapping`, `@GetMapping`, `@PostMapping`, etc., Angular service URLs, and any API contract/documentation.
-- **Default Behavior:** When generating any new endpoint, always default to `snake_case` for multi-word segments without needing to be reminded.
+- **Does not apply to database naming** — table/column names remain snake_case per the Database Conventions above; this rule only governs URL path segments.
+- **Default Behavior:** When generating any new endpoint, always default to `camelCase` for multi-word segments without needing to be reminded.
 
 # Java Naming Conventions (Strict)
 
@@ -46,6 +50,16 @@ SET FOREIGN_KEY_CHECKS = 1;
 - **Always model relationships as plain foreign key columns instead** (e.g., a plain `private int permissionId;` field), matching the existing pattern already used across this codebase (e.g., `Car.docId`, `CarDoc.carId`, `Driver.docId`, `DriverDoc.driverId`).
 - If related data is needed, fetch it explicitly through the relevant repository (e.g., `adminPermissionRepo.findById(admin.getPermissionId())`) rather than relying on Hibernate to load an association automatically.
 - **Default Behavior:** When generating any new relationship between entities, always default to a plain FK column + explicit repository lookup, never an ORM relationship annotation, without needing to be reminded.
+
+# Creator Tracking (Strict — New Entities Going Forward)
+
+- **Every new entity must track who created it.** Add a `createdBy`-style FK column pointing at whichever actor table is responsible (`admin`, `customer`, `driver`) — follow the `<referenced_table>_id` naming convention from the DB Conventions above (e.g. `created_by_admin_id`).
+- **Field naming:** Java field should read `createdByAdminId` (or `createdByCustomerId` / `createdByDriverId`, matching whichever actor applies), per the existing pattern already used on `ScheduledChildTrip.createdByAdminId` and `ManagedLocation.createdByAdminId`.
+- **Nullable vs required:** If the entity can be created by more than one actor type (e.g. a customer self-service action OR an admin acting on their behalf), make the column nullable (`INT`, no `NOT NULL`) — null means "not admin-created". If only one actor type can ever create the entity (e.g. `ManagedLocation`, always admin-imported), make it `NOT NULL`.
+- **Resolving the current actor:** Use the existing `AdminSecurityService.getCurrentAdmin()` (or the equivalent self-service identity resolution already used elsewhere, e.g. `Integer.parseInt(authentication.getName())` for customer/driver self-service) — never trust a client-supplied id for this field.
+- **Exposing it in responses:** Include both the raw id (`createdByAdminId`) and a resolved display name (`createdByAdminName`, looked up via the relevant repo) in the response DTO, so the frontend can show "Added by X" without a second round trip.
+- **Scope:** This is a going-forward standard for new entities only — existing entities that predate this rule are not being retrofitted unless explicitly requested.
+- **Default Behavior:** When generating any new entity, always include creator tracking per the above without needing to be reminded.
 
 # Production Deployment (Strict — Read Before Any Deploy/Server Work)
 
@@ -100,3 +114,10 @@ Trip10 is deployed on the **same EC2 server as GoBee**, sharing the same nginx i
 - GoBee's HTTPS was fully configured (valid Let's Encrypt certs exist at `/etc/letsencrypt/live/gobeeeg.com/`) but nginx wasn't actually listening on 443 after a `reload` — needed a full `sudo systemctl restart nginx` to bind the new socket. If HTTPS ever silently stops working after an nginx config change, check `sudo ss -ltnp | grep :443` and do a full restart, not just reload, if it's empty.
 - No cron jobs, systemd timers, git syncs, or deploy agents exist on this server that touch nginx config — confirmed by investigation. If `tawsila.conf` ever reverts unexpectedly again, suspect a stale WinSCP "Edit" temp-file save (e.g. two edit sessions open at once) before assuming automation.
 - Production intentionally has **no seeded admin/user accounts** (`data.sql` is skipped via `spring.sql.init.data-locations=optional:classpath:data-none.sql` in `application-prod.properties`) — creating any admin account requires a manual `INSERT` with a properly generated BCrypt hash (see DB Conventions above for script format).
+- **Production's MySQL is older than 8.0.29** (exact version unconfirmed, but confirmed too old for two specific features): (1) `utf8mb4_0900_ai_ci` collation is unavailable — use `utf8mb4_unicode_ci` instead in any `CHARACTER SET`/`COLLATE` clause; (2) `ADD COLUMN IF NOT EXISTS` / `DROP COLUMN IF EXISTS` syntax is **not supported** and throws `"IF" is not valid at this position, expecting an identifier` — never use it in a migration script for this project, dev or prod. For any migration that needs to be safe to re-run (column/constraint may or may not already exist), use the information_schema-check + dynamic SQL pattern instead:
+  ```sql
+  SET @col := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='trip10' AND TABLE_NAME='<table>' AND COLUMN_NAME='<column>');
+  SET @sql := IF(@col = 0, 'ALTER TABLE <table> ADD COLUMN <column> <definition>', 'SELECT 1');
+  PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+  ```
+  Same pattern works for constraints via `information_schema.TABLE_CONSTRAINTS` (check `CONSTRAINT_NAME`).

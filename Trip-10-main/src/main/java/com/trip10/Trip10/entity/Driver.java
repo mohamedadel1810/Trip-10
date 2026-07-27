@@ -56,7 +56,13 @@ public class Driver {
     @Column(name = "driver_type")
     private DriverType driverType;
 
+    /** Set only for a COMPANY_SUB_DRIVER — the id of the COMPANY_DRIVER that created and manages them. Null for INDIVIDUAL_DRIVER and COMPANY_DRIVER. */
+    @Column(name = "parent_driver_id")
+    private Integer parentDriverId;
 
+    /** True for a newly created sub-driver with an auto-generated password — they must set their own on first login. */
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = false;
 
 }
 

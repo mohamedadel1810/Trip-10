@@ -30,6 +30,11 @@ public class DriverResponse {
 
     private DriverType driverType;
 
+    /** Set only for a COMPANY_SUB_DRIVER — the id of the COMPANY_DRIVER managing them. */
+    private Integer parentDriverId;
+
+    private boolean mustChangePassword;
+
     private String token;
 
 

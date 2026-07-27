@@ -23,4 +23,8 @@ public class AdminPermissionResponse {
 
     private boolean canManageCustomers;
 
+    private boolean canManageMasterData;
+
+    private boolean canManageDrivers;
+
 }

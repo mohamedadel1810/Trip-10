@@ -53,6 +53,10 @@ public static <T> ApiResponse<T> success(String message,T data) {return new ApiR
         return new ApiResponse<>(false, message, null, 403);
     }
 
+    public static <T> ApiResponse<T> serverError(String message) {
+        return new ApiResponse<>(false, message, null, 500);
+    }
+
     public ResponseEntity<ApiResponse<T>> toResponseEntity() {
         return ResponseEntity.status(httpStatusCode).body(this);
     }

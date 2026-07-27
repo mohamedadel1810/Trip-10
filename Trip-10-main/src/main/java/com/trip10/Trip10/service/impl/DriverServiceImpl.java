@@ -4,9 +4,11 @@ import com.trip10.Trip10.entity.Admin;
 import com.trip10.Trip10.service.DriverService;
 import com.trip10.Trip10.config.AccountConflictChecker;
 import com.trip10.Trip10.dto.ApiResponse;
+import com.trip10.Trip10.dto.CreateSubDriverRequest;
 import com.trip10.Trip10.dto.DriverRequest;
 import com.trip10.Trip10.dto.DriverResponse;
 import com.trip10.Trip10.dto.UpdateUserRequest;
+import com.trip10.Trip10.entity.DriverType;
 import com.trip10.Trip10.entity.VerificationStatus;
 import com.trip10.Trip10.entity.Driver;
 import com.trip10.Trip10.repos.DriverRepo;
@@ -53,6 +55,8 @@ public class DriverServiceImpl implements DriverService {
         d.setOtpVerified(driver.isOtpVerification());
         d.setCreatedOn(driver.getCreatedAt());
         d.setDriverType(driver.getDriverType());
+        d.setParentDriverId(driver.getParentDriverId());
+        d.setMustChangePassword(driver.isMustChangePassword());
         return d;
     }
 
@@ -88,7 +92,7 @@ public class DriverServiceImpl implements DriverService {
         driver.setPhoneNumber(PhoneUtil.normalize(request.getPhoneNumber()));
         driver.setAuthStatus(VerificationStatus.PENDING);
         driver.setOtpVerification(false);
-        driver.setDriverType(request.getDriverType());
+        driver.setDriverType(request.getDriverType() != null ? request.getDriverType() : DriverType.INDIVIDUAL_DRIVER);
 
         Driver saved = driverRepo.save(driver);
         DriverResponse response = toResponse(saved);
@@ -246,6 +250,78 @@ public class DriverServiceImpl implements DriverService {
 //        driverRepo.save(driver);
 //        return ApiResponse.success("docs updated successfully", toResponse(driver));
 //    }
+
+    /** Only a COMPANY_DRIVER that isn't itself a sub-driver may have sub-drivers added to it. */
+    private static final String DEFAULT_SUB_DRIVER_PASSWORD = "ChangeMe123!";
+
+    @Override
+    @Transactional
+    public ApiResponse<DriverResponse> createSubDriver(int parentId, CreateSubDriverRequest request) {
+        Driver parent = driverRepo.findById(parentId).orElse(null);
+        if (parent == null) return ApiResponse.notFound("Driver not found: " + parentId);
+
+        if (parent.getDriverType() != DriverType.COMPANY_DRIVER) {
+            return ApiResponse.badRequest("Sub-drivers can only be added to a COMPANY_DRIVER account");
+        }
+        if (parent.getParentDriverId() != null) {
+            return ApiResponse.badRequest("Cannot add sub-drivers to a sub-driver");
+        }
+
+        String normalizedPhone = PhoneUtil.normalize(request.getPhoneNumber());
+        String phoneConflict = accountConflictChecker.phoneConflict(normalizedPhone);
+        if (phoneConflict != null) return ApiResponse.conflict(phoneConflict);
+
+        String emailConflict = accountConflictChecker.emailConflict(request.getEmail());
+        if (emailConflict != null) return ApiResponse.conflict(emailConflict);
+
+        boolean hasCustomPassword = request.getPassword() != null && !request.getPassword().isBlank();
+        String rawPassword = hasCustomPassword ? request.getPassword() : DEFAULT_SUB_DRIVER_PASSWORD;
+
+        Driver sub = new Driver();
+        sub.setName(request.getDriverName());
+        sub.setEmail(request.getEmail());
+        sub.setPassword(passwordEncoder.encode(rawPassword));
+        sub.setPhoneNumber(normalizedPhone);
+        sub.setAuthStatus(VerificationStatus.PENDING);
+        sub.setOtpVerification(false);
+        sub.setDriverType(DriverType.COMPANY_SUB_DRIVER);
+        sub.setParentDriverId(parentId);
+        sub.setMustChangePassword(!hasCustomPassword);
+
+        Driver saved = driverRepo.save(sub);
+        DriverResponse response = toResponse(saved);
+        response.setMessage(hasCustomPassword
+                ? "Sub-driver created successfully"
+                : "Sub-driver created successfully with a default password (\"" + DEFAULT_SUB_DRIVER_PASSWORD + "\") — they must change it on first login");
+        return ApiResponse.created("Sub-driver created successfully", response);
+    }
+
+    @Override
+    public ApiResponse<List<DriverResponse>> findSubDrivers(int parentId) {
+        if (driverRepo.findById(parentId).isEmpty()) return ApiResponse.notFound("Driver not found: " + parentId);
+
+        List<DriverResponse> subs = driverRepo.findByParentDriverIdOrderByNameAsc(parentId).stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+        return ApiResponse.success("sub-drivers fetched successfully", subs);
+    }
+
+    @Override
+    @Transactional
+    public ApiResponse<Void> removeSubDriver(int parentId, int subDriverId) {
+        Driver sub = driverRepo.findById(subDriverId).orElse(null);
+        if (sub == null) return ApiResponse.notFound("Sub-driver not found: " + subDriverId);
+        if (sub.getParentDriverId() == null || sub.getParentDriverId() != parentId) {
+            return ApiResponse.forbidden("Driver " + subDriverId + " is not your sub-driver");
+        }
+
+        sub.setParentDriverId(null);
+        sub.setDriverType(DriverType.INDIVIDUAL_DRIVER);
+        sub.setAuthStatus(VerificationStatus.PENDING);
+        driverRepo.save(sub);
+
+        return ApiResponse.success("Sub-driver removed and demoted to an independent driver account", null);
+    }
 
     @Override
     @Transactional

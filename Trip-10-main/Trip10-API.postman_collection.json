@@ -98,7 +98,7 @@
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
-            "url": "{{baseUrl}}/api/admin_permission"
+            "url": "{{baseUrl}}/api/adminPermission"
           }
         }
       ]
